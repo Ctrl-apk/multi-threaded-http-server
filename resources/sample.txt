@@ -1,0 +1,5 @@
+Sample text file for testing binary download.
+        
+Special characters: !@#$%^&*()
+Numbers: 0123456789
+End of file.

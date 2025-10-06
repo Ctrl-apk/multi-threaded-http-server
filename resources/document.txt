@@ -1,0 +1,8 @@
+HTTP Server Documentation
+        
+This server implements:
+- Socket programming
+- Multi-threading
+- Binary file transfer
+- JSON handling
+- Security measures
