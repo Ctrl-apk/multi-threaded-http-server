@@ -78,9 +78,12 @@ project/
     ├── index.html
     ├── about.html
     ├── contact.html
+    ├── document.txt
     ├── sample.txt
     ├── logo.png
-    ├── photo.jpg
+    ├── large_image.png
+    ├── photo1.jpeg
+    ├── photo2.jpeg
     └── uploads/          # POST upload directory
 ```
 
