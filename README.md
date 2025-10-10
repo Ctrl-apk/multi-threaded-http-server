@@ -138,7 +138,3 @@ curl -X POST http://localhost:8080/upload \
    - Whitelist of valid hosts
    - Prevents host header attacks
 
-## Author
-
-Student Implementation for Network Programming Course
-October 2025
