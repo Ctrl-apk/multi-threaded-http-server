@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """
 Multi-threaded HTTP Server with Socket Programming
-Author: Student Implementation
-Date: October 2025
 """
 
 import socket
