@@ -78,9 +78,12 @@ project/
     ├── index.html
     ├── about.html
     ├── contact.html
+    ├── document.txt
     ├── sample.txt
     ├── logo.png
-    ├── photo.jpg
+    ├── large_image.png
+    ├── photo1.jpeg
+    ├── photo2.jpeg
     └── uploads/          # POST upload directory
 ```
 
@@ -135,7 +138,3 @@ curl -X POST http://localhost:8080/upload \
    - Whitelist of valid hosts
    - Prevents host header attacks
 
-## Author
-
-Student Implementation for Network Programming Course
-October 2025
