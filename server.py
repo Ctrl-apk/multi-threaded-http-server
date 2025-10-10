@@ -258,83 +258,74 @@ class HTTPServer:
             return self.build_error_response(500, "Internal Server Error"), False
     
     def handle_get(self, path, thread_name):
-        """Handle GET requests"""
-        # Decode URL encoding
-        path = unquote(path)
-        
-        # Security: Path traversal protection
-        if '..' in path or path.startswith('//') or '\\' in path:
-            log(f"[{thread_name}] Security violation: Path traversal attempt - {path}")
-            return self.build_error_response(403, "Forbidden - Path traversal detected")
-        
-        # Handle root path
-        if path == '/':
-            path = '/index.html'
-        
-        # Remove leading slash and construct file path
-        relative_path = path.lstrip('/')
-        file_path = self.resources_dir / relative_path
-        
-        # Canonicalize and validate path
+        """Handle GET requests with binary and text file support"""
         try:
-            file_path = file_path.resolve()
-            if not str(file_path).startswith(str(self.resources_dir.resolve())):
-                log(f"[{thread_name}] Security violation: Path outside resources directory")
-                return self.build_error_response(403, "Forbidden")
-        except Exception:
-            return self.build_error_response(403, "Forbidden")
-        
-        # Check if file exists
-        if not file_path.exists() or not file_path.is_file():
-            log(f"[{thread_name}] File not found: {relative_path}")
-            return self.build_error_response(404, "Not Found")
-        
-        # Determine content type based on extension
-        extension = file_path.suffix.lower()
-        
-        if extension == '.html':
-            content_type = 'text/html; charset=utf-8'
-            is_binary = False
-        elif extension in ['.txt', '.png', '.jpg', '.jpeg']:
-            content_type = 'application/octet-stream'
-            is_binary = True
-        else:
-            log(f"[{thread_name}] Unsupported file type: {extension}")
-            return self.build_error_response(415, "Unsupported Media Type")
-        
-        # Read file
-        try:
+            # Security: prevent path traversal
+            if '..' in path or path.startswith('//') or '\\' in path:
+                log(f"[{thread_name}] Forbidden path traversal attempt: {path}")
+                return self.build_error_response(403, "Forbidden - Path traversal attempt")
+
+            # Default file for root
+            if path == '/':
+                path = '/index.html'
+
+            file_path = self.resources_dir / path.lstrip('/')
+
+            if not file_path.exists():
+                log(f"[{thread_name}] File not found: {file_path}")
+                return self.build_error_response(404, "Not Found")
+
+            # Validate allowed file types
+            ext = file_path.suffix.lower()
+            valid_types = {
+                '.html': 'text/html; charset=utf-8',
+                '.txt': 'application/octet-stream',
+                '.png': 'application/octet-stream',
+                '.jpg': 'application/octet-stream',
+                '.jpeg': 'application/octet-stream'
+            }
+
+            if ext not in valid_types:
+                log(f"[{thread_name}] Unsupported media type: {ext}")
+                return self.build_error_response(415, "Unsupported Media Type")
+
+            content_type = valid_types[ext]
+            is_binary = ext in ['.png', '.jpg', '.jpeg', '.txt']
+
+            # Read in chunks
+            mode = 'rb' if is_binary else 'r'
+            encoding = None if is_binary else 'utf-8'
+            buffer_size = 4096
+            body = b''
+
+            with open(file_path, mode, encoding=encoding) as f:
+                while True:
+                    chunk = f.read(buffer_size)
+                    if not chunk:
+                        break
+                    if not is_binary:
+                        chunk = chunk.encode('utf-8')
+                    body += chunk
+
+            headers = (
+                f"HTTP/1.1 200 OK\r\n"
+                f"Content-Type: {content_type}\r\n"
+                f"Content-Length: {len(body)}\r\n"
+                f"Date: {formatdate(timeval=None, localtime=False, usegmt=True)}\r\n"
+                f"Server: Multi-threaded HTTP Server\r\n"
+                f"Connection: close\r\n"
+            )
+
+            # Add Content-Disposition for binary files
             if is_binary:
-                with open(file_path, 'rb') as f:
-                    file_content = f.read()
-                file_size = len(file_content)
-                log(f"[{thread_name}] Sending binary file: {file_path.name} ({file_size} bytes)")
-            else:
-                with open(file_path, 'r', encoding='utf-8') as f:
-                    file_content = f.read().encode('utf-8')
-                file_size = len(file_content)
-                log(f"[{thread_name}] Sending HTML file: {file_path.name} ({file_size} bytes)")
-            
-            # Build response
-            response = f"HTTP/1.1 200 OK\r\n"
-            response += f"Content-Type: {content_type}\r\n"
-            response += f"Content-Length: {file_size}\r\n"
-            
-            if is_binary:
-                response += f'Content-Disposition: attachment; filename="{file_path.name}"\r\n'
-            
-            response += f"Date: {formatdate(timeval=None, localtime=False, usegmt=True)}\r\n"
-            response += "Server: Multi-threaded HTTP Server\r\n"
-            response += "Connection: close\r\n"
-            response += "\r\n"
-            
-            response_bytes = response.encode() + file_content
-            
-            log(f"[{thread_name}] Response: 200 OK ({file_size} bytes transferred)")
-            return response_bytes
-            
+                headers += f"Content-Disposition: attachment; filename=\"{file_path.name}\"\r\n"
+
+            headers += "\r\n"
+            log(f"[{thread_name}] Sending file: {file_path.name} ({len(body)} bytes)")
+            return headers.encode() + body
+
         except Exception as e:
-            log(f"[{thread_name}] Error reading file: {e}")
+            log(f"[{thread_name}] Error in handle_get: {e}")
             return self.build_error_response(500, "Internal Server Error")
     
     def handle_post(self, path, headers, body, thread_name):
